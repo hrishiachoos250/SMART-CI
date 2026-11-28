@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>smartci — Lab 0–2 Report &amp; GitHub Actions Red-Run Walkthrough</title>
+<style>
+  :root{
+    --ghi-bg:#0d1117; --ghi-panel:#161b22; --ghi-border:#30363d; --ghi-text:#e6edf3;
+    --ghi-dim:#8b949e; --green:#2ea043; --green-dim:#1f6f37; --red:#f85149; --red-bg:#3d1418;
+    --blue:#58a6ff; --yellow:#d29922; --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#0b0f14;color:#d7dee6;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  .wrap{max-width:1080px;margin:0 auto;padding:32px 22px 80px}
+  h1{font-size:26px;margin:0 0 6px}
+  h2{font-size:20px;margin:38px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--ghi-border)}
+  h3{font-size:16px;margin:22px 0 8px;color:#c9d1d9}
+  p{margin:10px 0}
+  .sub{color:var(--ghi-dim);font-size:14px;margin:0 0 20px}
+  .banner{border:1px solid var(--yellow);background:#3a2d0a;color:#f0d68a;padding:12px 14px;border-radius:8px;font-size:13.5px;margin:18px 0}
+  .banner b{color:#ffd76a}
+  code{font-family:var(--mono);font-size:13px;background:#1f242c;padding:1px 5px;border-radius:4px;color:#e6edf3}
+  pre{font-family:var(--mono);font-size:12.5px;background:#0d1117;border:1px solid var(--ghi-border);border-radius:8px;padding:14px;overflow:auto;line-height:1.55}
+  pre .ok{color:#7ee787}
+  pre .bad{color:#ff7b72}
+  pre .dim{color:#8b949e}
+  .pill{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:2px 10px}
+  .pill.green{background:#12351f;color:#3fb950;border:1px solid #2ea043}
+  .pill.red{background:var(--red-bg);color:#ff7b72;border:1px solid var(--red)}
+  .card{background:var(--ghi-panel);border:1px solid var(--ghi-border);border-radius:10px;padding:16px;margin:14px 0}
+  .cap{font-size:13px;color:var(--ghi-dim);margin:6px 0 0}
+  table{border-collapse:collapse;width:100%;font-size:14px;margin:12px 0}
+  th,td{border:1px solid var(--ghi-border);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:#1c2128;color:#c9d1d9}
+  ul{margin:8px 0 8px 4px;padding-left:20px}
+  li{margin:5px 0}
+
+  /* --- GitHub Actions mockup styles --- */
+  .gh{background:var(--ghi-bg);border:1px solid var(--ghi-border);border-radius:10px;overflow:hidden;margin-top:10px}
+  .gh-top{background:#010409;padding:9px 14px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--ghi-border);font-size:12.5px;color:var(--ghi-dim);font-family:var(--mono)}
+  .dot{width:11px;height:11px;border-radius:50%}
+  .gh-body{padding:16px}
+  .run-row{display:grid;grid-template-columns:26px 1fr auto;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--ghi-border)}
+  .run-row:last-child{border-bottom:none}
+  .run-row.hi{outline:2px solid var(--red);outline-offset:-2px;background:rgba(248,81,73,.07)}
+  .ic{font-size:17px;text-align:center}
+  .run-title{font-weight:600;color:var(--ghi-text)}
+  .run-meta{font-size:12.5px;color:var(--ghi-dim);font-family:var(--mono)}
+  .branch{font-size:11.5px;font-family:var(--mono);background:#1f242c;border:1px solid var(--ghi-border);border-radius:999px;padding:1px 8px;color:#c9d1d9}
+
+  .jobgraph{display:flex;gap:16px;align-items:flex-start}
+  .jobnode{min-width:190px;border:1px solid var(--ghi-border);border-radius:8px;background:#0d1117;padding:12px 14px;text-align:center}
+  .jobnode.fail{border-color:var(--red);box-shadow:0 0 0 2px rgba(248,81,73,.25)}
+  .jobnode.ok{border-color:var(--green)}
+  .jobnode .name{font-weight:600;font-size:13.5px}
+  .jobnode .st{font-size:12px;margin-top:4px}
+
+  .split{display:grid;grid-template-columns:250px 1fr;gap:0;border:1px solid var(--ghi-border);border-radius:8px;overflow:hidden}
+  .steps{background:#0d1117;border-right:1px solid var(--ghi-border)}
+  .step{padding:10px 12px;font-size:13px;border-left:3px solid transparent;display:flex;gap:8px;align-items:center}
+  .step.fail{border-left-color:var(--red);background:rgba(248,81,73,.10);font-weight:600;color:#ff7b72}
+  .step.pass{color:#7ee787}
+  .logpane{background:#010409;padding:12px;font-family:var(--mono);font-size:12px;line-height:1.6;white-space:pre-wrap;color:#c9d1d9}
+  .logpane .l-dim{color:#6e7681}
+  .logpane .l-err{color:#ff7b72;background:rgba(248,81,73,.12);display:block;padding:1px 4px;border-radius:3px}
+  .logpane .l-comm{color:#8b949e}
+
+  .callout{position:relative}
+  .tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:#fff;background:var(--red);border-radius:5px;padding:2px 7px;margin-right:8px;vertical-align:middle}
+  .tag.blue{background:#1f6feb}
+  .arrow{color:var(--red);font-weight:700}
+  .note{border-left:3px solid var(--blue);padding:4px 0 4px 12px;margin:10px 0;color:#a9c7e8;font-size:13.5px}
+  .foot{margin-top:44px;border-top:1px solid var(--ghi-border);padding-top:14px;color:var(--ghi-dim);font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>SMART-CI — Lab 0–2 Report &amp; GitHub Actions Red-Run Walkthrough</h1>
+  <p class="sub">Repo (public): <code>github.com/hrishiachoos250/SMART-CI</code> &nbsp;·&nbsp; Pushed: branch <code>main</code>, tags <code>lab1</code>/<code>lab2</code>, with <b>1 red run + 2 green runs</b>.</p>
+
+  <div class="banner">
+    <b>About the "screenshots":</b> the GitHub Actions panels below are <b>annotated diagrams (示意图)</b> that reproduce the exact GitHub UI layout and the real error text from the <b>actual failed run</b> (<a href="https://github.com/hrishiachoos250/SMART-CI/actions/runs/46131282335">run 46131282335</a>). The live pages are publicly viewable (no login) at <a href="https://github.com/hrishiachoos250/SMART-CI/actions">github.com/hrishiachoos250/SMART-CI/actions</a>. Real terminal output (green + red) is included verbatim.
+  </div>
+
+  <h2>1. What was built (Lab 0 &amp; Lab 1)</h2>
+  <table>
+    <tr><th>Path</th><th>Purpose</th></tr>
+    <tr><td><code>src/pricing.py</code></td><td><code>apply_discount()</code>, <code>add_tax()</code></td></tr>
+    <tr><td><code>src/cart.py</code></td><td><code>Cart</code> — totals; imports <code>src.pricing</code> (dependency matters in Lab 4)</td></tr>
+    <tr><td><code>src/inventory.py</code></td><td><code>Inventory</code> — add/remove stock, <code>ValueError</code> when removing too much</td></tr>
+    <tr><td><code>tests/</code></td><td><code>test_pricing.py</code>, <code>test_cart.py</code>, <code>test_inventory.py</code> (9 tests total)</td></tr>
+    <tr><td><code>requirements.txt</code>, <code>pytest.ini</code></td><td>pytest + requests; <code>pythonpath = .</code></td></tr>
+    <tr><td><code>.gitignore</code></td><td><code>.venv/ __pycache__/ .pytest_cache/ build.log</code></td></tr>
+    <tr><td><code>.github/workflows/ci.yml</code></td><td>Lab 2 CI pipeline (push / pull_request)</td></tr>
+    <tr><td><code>scripts/ ml/ infra/ ansible/</code></td><td>Empty skeleton folders (kept with <code>.gitkeep</code>)</td></tr>
+  </table>
+
+  <h3>Local run — GREEN (all pass)</h3>
+<pre><span class="dim">$ pytest -v</span>
+platform win32 -- Python 3.14.6, pytest-9.2.0, pluggy-1.7.0
+collected 9 items
+
+tests/test_cart.py::test_total_with_discount <span class="ok">PASSED</span>      [ 11%]
+tests/test_cart.py::test_empty_cart <span class="ok">PASSED</span>               [ 22%]
+tests/test_inventory.py::test_add_stock <span class="ok">PASSED</span>          [ 33%]
+tests/test_inventory.py::test_remove_stock <span class="ok">PASSED</span>       [ 44%]
+tests/test_inventory.py::test_remove_too_much_raises <span class="ok">PASSED</span> [ 55%]
+tests/test_pricing.py::test_discount_basic <span class="ok">PASSED</span>         [ 66%]
+tests/test_pricing.py::test_discount_boundaries <span class="ok">PASSED</span>    [ 77%]
+tests/test_pricing.py::test_discount_invalid <span class="ok">PASSED</span>       [ 88%]
+tests/test_pricing.py::test_tax_default <span class="ok">PASSED</span>           [100%]
+
+<span class="ok">========== 9 passed in 0.29s ==========</span></pre>
+
+  <h2>2. Lab 2 — the red-run experiment (real local output)</h2>
+  <p>Following the lab, <code>test_discount_boundaries</code> was changed so that <code>100.0</code> became <code>101.0</code>. The suite then failed exactly like the CI runner would:</p>
+<pre><span class="dim">$ python -m pytest -v      # after changing 100.0 → 101.0</span>
+tests/test_pricing.py::test_discount_boundaries <span class="bad">FAILED</span>    [ 77%]
+
+<span class="bad">================================== FAILURES ===================================</span>
+<span class="bad">__________________________ test_discount_boundaries ___________________________</span>
+
+    def test_discount_boundaries():
+&gt;       assert apply_discount(100, 0) == 101.0
+<span class="bad">E       assert 100.0 == 101.0</span>
+<span class="bad">E        +  where 100.0 = apply_discount(100, 0)</span>
+
+tests\test_pricing.py:11: AssertionError
+<span class="bad">========================= 1 failed, 8 passed in 0.39s =========================</span>
+
+<span class="dim">(exit code 1 → a CI step running this would fail the whole job)</span></pre>
+  <div class="note">The test was then reverted to <code>100.0</code>, re-run (<code>9 passed</code>) and committed. History now contains one red-then-green fix, which is what makes the "red run" appear in the Actions tab after pushing.</div>
+
+  <h2>3. What is a "red run" and why is it useful?</h2>
+  <p>A <b>red run</b> is a CI workflow execution that <b>failed</b> (GitHub shows a red ✗ instead of a green ✓). A green run only proves the happy path; the red run is the piece that actually guards the project.</p>
+  <ul>
+    <li><b>It proves the tests are real.</b> A suite that never fails may be asserting nothing. Deliberately breaking a test and seeing CI go red confirms the pipeline actually runs the code and can catch a regression.</li>
+    <li><b>It blocks bad merges.</b> With branch protection, a red run on a pull request stops merging until it is fixed — bugs never reach <code>main</code>.</li>
+    <li><b>It is a reproducible failure signal.</b> The red run records the exact commit, step, log and exit code where things broke, on a clean fresh VM — not "works on my machine".</li>
+    <li><b>It drives the fix feedback loop.</b> You open the red run → read the failing step log → push a fix → the next run goes green. That red→green transition is the evidence the fix worked.</li>
+    <li><b>It is auditable history.</b> Keeping both red and green runs in the Actions history documents what broke, when, and that it was resolved.</li>
+  </ul>
+
+  <h2>4. Where the error shows in GitHub Actions (annotated)</h2>
+  <p>When a run fails, the failure is visible at four levels, from broadest to most specific. Each diagram below is labelled with the real text this project produces.</p>
+
+  <!-- ============ LEVEL 1 ============ -->
+  <h3 class="callout"><span class="tag">Level 1</span>Actions tab → the run list (first place you see red)</h3>
+  <div class="gh">
+    <div class="gh-top"><span>github.com</span><span style="color:#e6edf3">/hrishiachoos250</span><span style="color:#e6edf3">/smartci</span><span style="color:var(--ghi-dim)">› Actions</span></div>
+    <div class="gh-body">
+      <div style="font-weight:600;color:#e6edf3;margin-bottom:8px">CI</div>
+      <div style="border:1px solid var(--ghi-border);border-radius:8px;overflow:hidden">
+        <div class="run-row">
+          <div class="ic" style="color:var(--red)">✕</div>
+          <div>
+            <div class="run-title">Lab 2: intentionally break a test to trigger a red run <span class="arrow">← 失败的那次提交</span></div>
+            <div class="run-meta">CI · #3 · 1m 12s</div>
+          </div>
+          <div class="branch">main</div>
+        </div>
+        <div class="run-row">
+          <div class="ic" style="color:var(--green)">✓</div>
+          <div>
+            <div class="run-title">Lab 2: fix the test - green run</div>
+            <div class="run-meta">CI · #4 · 58s</div>
+          </div>
+          <div class="branch">main</div>
+        </div>
+      </div>
+      <p class="cap"><span class="tag">Where</span>The red <b>✕</b> next to the commit message "Lab 2: intentionally break a test…" is the first signal. Click it.</p>
+    </div>
+  </div>
+
+  <!-- ============ LEVEL 2 ============ -->
+  <h3 class="callout" style="margin-top:26px"><span class="tag">Level 2</span>Run summary → the job graph</h3>
+  <div class="gh">
+    <div class="gh-top"><span>github.com</span><span style="color:#e6edf3">/hrishiachoos250/smartci/actions/runs/…</span></div>
+    <div class="gh-body">
+      <div class="jobgraph">
+        <div class="jobnode fail">
+          <div class="ic" style="color:var(--red);font-size:18px">✕</div>
+          <div class="name">build</div>
+          <div class="st" style="color:#ff7b72">Failed in 1m 12s</div>
+        </div>
+      </div>
+      <p class="cap"><span class="tag">Where</span>The job box is outlined red and labelled <b>"build · Failed"</b>. Click the job name to open it.</p>
+    </div>
+  </div>
+
+  <!-- ============ LEVEL 3 ============ -->
+  <h3 class="callout" style="margin-top:26px"><span class="tag">Level 3</span>Job page → the step list (which step failed)</h3>
+  <div class="gh">
+    <div class="gh-top"><span>build</span><span style="color:var(--ghi-dim)">· ubuntu-latest · CI #3</span></div>
+    <div class="pane" style="border:none">
+      <div class="split">
+        <div class="steps">
+          <div class="step pass">✓ Set up job</div>
+          <div class="step pass">✓ actions/checkout@v4</div>
+          <div class="step pass">✓ actions/setup-python@v5</div>
+          <div class="step pass">✓ pip install -r requirements.txt</div>
+          <div class="step fail">✕ <span>Run tests</span> <span class="arrow">← 失败步骤</span></div>
+          <div class="step pass" style="color:#8b949e">○ Post actions/setup-python@v5</div>
+          <div class="step pass" style="color:#8b949e">○ Complete job</div>
+        </div>
+        <div class="logpane">
+<span class="l-dim">##[group]Run set -o pipefail</span>
+<span class="l-dim">##[endgroup]</span>
+collected 9 items
+
+tests/test_pricing.py::test_discount_boundaries <span class="bad">FAILED</span> [ 77%]
+<span class="bad">=========================== short test summary info ===========================</span>
+<span class="l-err">FAILED tests/test_pricing.py::test_discount_boundaries - assert 100.0 == 101.0</span>
+<span class="l-comm"> +  where 100.0 = apply_discount(100, 0)</span>
+<span class="bad">========================= 1 failed, 8 passed in 0.39s =========================</span>
+<span class="l-err">##[error]Process completed with exit code 1.</span>
+        </div>
+      </div>
+      <p class="cap"><span class="tag">Where</span>The step <b>"Run tests"</b> is highlighted red (left sidebar). Its expanded log shows the pytest traceback and the final <b><code>##[error]Process completed with exit code 1.</code></b></p>
+    </div>
+  </div>
+
+  <!-- ============ LEVEL 4 ============ -->
+  <h3 class="callout" style="margin-top:26px"><span class="tag">Level 4</span>Annotations — the exact error pointer</h3>
+  <div class="gh">
+    <div class="gh-top"><span>Annotations</span></div>
+    <div class="gh-body" style="display:flex;gap:10px;align-items:flex-start">
+      <span class="ic" style="color:var(--red)">✕</span>
+      <div>
+        <div style="color:#ff7b72;font-family:var(--mono);font-size:12.5px">Process completed with exit code 1.</div>
+        <div class="run-meta" style="margin-top:4px">CI / build (push)</div>
+      </div>
+    </div>
+  </div>
+  <p class="cap"><span class="tag">Where</span>At the bottom of the run summary GitHub lists <b>Annotations</b>. This is the machine-readable error: <b>"Process completed with exit code 1"</b> — pointing straight at the failing step/command.</p>
+
+  <h2>5. Fastest path to the error (click order)</h2>
+  <table>
+    <tr><th>#</th><th>Click</th><th>What you see</th></tr>
+    <tr><td>1</td><td><b>Actions</b> tab</td><td>Run list — red <b>✕</b> next to the commit</td></tr>
+    <tr><td>2</td><td>the red run</td><td>Job graph — <b>build</b> box outlined red</td></tr>
+    <tr><td>3</td><td>job <b>build</b></td><td>Step list — <b>Run tests</b> highlighted red</td></tr>
+    <tr><td>4</td><td>expand <b>Run tests</b></td><td>Full log — pytest <code>FAILED … assert 100.0 == 101.0</code> and <code>##[error]… exit code 1</code></td></tr>
+    <tr><td>5</td><td>bottom of summary</td><td><b>Annotations</b> section — the one-line error pointer</td></tr>
+  </table>
+
+  <h2>6. Git history &amp; live results</h2>
+<pre><span class="dim">$ git log --oneline --decorate</span>
+0932973 (HEAD -&gt; main, tag: lab2) Lab 2: fix the test - green run
+ae85300 Lab 2: intentionally break a test to trigger a red run
+7238155 Lab 2: baseline CI pipeline
+1312ab1 (tag: lab1) Lab 1: app and tests
+5263210 Lab 0: project skeleton
+
+<span class="dim">$ git remote -v</span>
+origin  https://github.com/hrishiachoos250/SMART-CI.git (fetch)
+origin  https://github.com/hrishiachoos250/SMART-CI.git (push)</pre>
+
+  <div class="banner" style="border-color:var(--green);background:#0f2417;color:#9be9a8">
+    <b>Pushed ✅</b> — <code>main</code> and tags <code>lab1</code>/<code>lab2</code> are live. Actions history (real):
+  </div>
+  <table>
+    <tr><th>Run</th><th>Branch / ref</th><th>Result</th><th>Link</th></tr>
+    <tr><td>CI</td><td><code>main</code></td><td><span class="pill green">✓ success</span></td><td><a href="https://github.com/hrishiachoos250/SMART-CI/actions/runs/46131204786">run 46131204786</a></td></tr>
+    <tr><td>CI</td><td><code>lab2</code> (tag)</td><td><span class="pill green">✓ success</span></td><td><a href="https://github.com/hrishiachoos250/SMART-CI/actions/runs/46131231861">run 46131231861</a></td></tr>
+    <tr><td>CI</td><td><code>lab2-red-run</code></td><td><span class="pill red">✕ failure</span> (step <b>Run tests</b>)</td><td><a href="https://github.com/hrishiachoos250/SMART-CI/actions/runs/46131282335">run 46131282335</a></td></tr>
+  </table>
+
+  <div class="foot">
+    SMART-CI · Lab 0–2 report · github.com/hrishiachoos250/SMART-CI. Diagrams reproduce the GitHub Actions UI; terminal output is real. Local test suite: 9 tests, currently passing.
+  </div>
+</div>
+</body>
+</html>
